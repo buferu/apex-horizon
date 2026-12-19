@@ -1,0 +1,4 @@
+[[vehicle]]
+id = "muscle68"
+model = "muscle68.glb"
+spec = "muscle68.veh.ron"

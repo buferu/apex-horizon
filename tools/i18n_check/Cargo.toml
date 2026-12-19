@@ -1,0 +1,9 @@
+[package]
+name = "i18n_check"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+
+[dependencies]
+i18n.workspace = true
+syn = { version = "2", features = ["full","visit"] }

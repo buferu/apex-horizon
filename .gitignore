@@ -1,0 +1,14 @@
+/.local/
+/target/
+/dist/
+/.godot/
+/bin/
+*.tmp
+*.keystore
+*.jks
+*.p12
+*.sqlite*
+.env
+__pycache__/
+*.pyc
+/gradle/.gradle/

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Apex Horizon Preview" Language="1049" Version="$(var.Version)"
+           Manufacturer="Apex Horizon" UpgradeCode="27B593A6-11B1-4B5B-BF9F-98C518313E6F">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" Platform="x64"/>
+    <MajorUpgrade DowngradeErrorMessage="A newer build is already installed."/>
+    <MediaTemplate EmbedCab="yes"/>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="INSTALLDIR" Name="Apex Horizon Preview">
+          <Component Id="Client" Guid="03B8A0B1-4746-49E0-83B6-A184A754CF3B" Win64="yes">
+            <File Id="Game" Source="dist\windows\ApexHorizon.exe"/>
+            <File Id="Data" Source="dist\windows\ApexHorizon.pck"/>
+            <File Id="Extension" Source="dist\windows\apex_horizon.dll"/>
+            <File Id="CodeLicense" Source="LICENSE-CODE"/>
+            <File Id="AssetLicense" Source="LICENSE-ASSETS"/>
+            <File Id="Elevation" Source="assets\elevation-attribution.md"/>
+            <File Id="Credits" Source="assets\CREDITS_AND_LICENSES.md"/>
+            <File Id="Manrope" Source="assets\fonts\Manrope-OFL.txt"/>
+            <File Id="JB" Source="assets\fonts\JetBrainsMono-OFL.txt"/>
+            <RegistryValue Root="HKCU" Key="Software\ApexHorizon\Preview" Name="Installed" Type="integer" Value="1" KeyPath="yes"/>
+            <Shortcut Id="Apps" Directory="ProgramMenuFolder" Name="Apex Horizon Preview" Target="[#Game]" WorkingDirectory="INSTALLDIR"/>
+            <Shortcut Id="Shortcut" Directory="DesktopFolder" Name="Apex Horizon Preview" Target="[#Game]" WorkingDirectory="INSTALLDIR"/>
+            <RemoveFolder Id="Folder" Directory="INSTALLDIR" On="uninstall"/>
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder"/>
+      <Directory Id="DesktopFolder"/>
+    </Directory>
+    <Feature Id="Drive" Title="Apex Horizon" Level="1"><ComponentRef Id="Client"/></Feature>
+  </Product>
+</Wix>
