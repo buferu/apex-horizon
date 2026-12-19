@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- Headless mobile and desktop layout tests now use explicit landscape viewport sizes instead of the dummy display's 64-pixel square.
 - A cancelled vehicle change now releases its background loading request.
 - Camera and sound settings apply during the drive. The rendering governor now controls the 3D viewport scale.
 

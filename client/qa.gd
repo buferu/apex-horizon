@@ -48,7 +48,8 @@ func run(game):
 	await shot(game,prefix+"garage")
 	ui.action("plates")
 	ui.action("plate-ru")
-	if ui.apply_button.get_global_rect().intersects(ui.region_input.get_global_rect()):
+	print("QA plate layout ",ui.w," x ",ui.h," region ",ui.region_input.get_global_rect()," apply ",ui.apply_button.get_global_rect())
+	if ui.w<480 or ui.h<240 or ui.apply_button.get_global_rect().intersects(ui.region_input.get_global_rect()):
 		game.get_tree().quit(18)
 		return
 	ui.serial_input.text="A777AA"

@@ -44,6 +44,12 @@ var fault := false
 func _ready():
 	qa = "--qa" in OS.get_cmdline_user_args()
 	if qa:
+		# Godot's dummy display starts at 64x64. Exercise the real minimum test viewports.
+		if DisplayServer.get_name()=="headless":
+			var viewport_size=Vector2i(1600,720) if "--mobile" in OS.get_cmdline_user_args() else Vector2i(1920,1080)
+			get_window().size=viewport_size
+			get_window().content_scale_size=viewport_size
+			get_window().content_scale_mode=Window.CONTENT_SCALE_MODE_VIEWPORT
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--size="):
 				var dims=arg.trim_prefix("--size=").split("x")
