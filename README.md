@@ -1,13 +1,13 @@
 ![Apex Horizon](docs/horizon.svg)
 
 [![CI](https://github.com/buferu/apex-horizon/actions/workflows/ci.yml/badge.svg)](https://github.com/buferu/apex-horizon/actions/workflows/ci.yml)
-[![Preview](https://img.shields.io/badge/preview-1.1.0-1e222a)](CHANGELOG.md)
+[![Preview](https://img.shields.io/badge/preview-1.2.0-1e222a)](CHANGELOG.md)
 [![Code license](https://img.shields.io/badge/code-PolyForm%20Noncommercial-1e222a)](LICENSE-CODE)
 [![Art license](https://img.shields.io/badge/art-CC%20BY--NC--SA%204.0-1e222a)](LICENSE-ASSETS)
 
 [Русский](#запуск) · [English](#quick-start) · [Architecture](docs/architecture.md) · [QA](docs/verification.md) · [Assets](assets/CREDITS_AND_LICENSES.md)
 
-**Предварительная сборка для локальных испытаний.** В гараже доступны три вымышленные машины и три двигателя. Два фрагмента дорожной сети построены по данным OpenStreetMap. Публичного релиза пока нет. Для сборки из исходников откройте [инструкцию](docs/architecture.md).
+**Предварительная сборка для локальных испытаний.** В гараже доступны три вымышленные машины и три двигателя. Два фрагмента дорожной сети построены по данным OpenStreetMap. [Предварительные версии для скачивания](https://github.com/buferu/apex-horizon/releases) содержат MSI, ZIP, универсальный APK и SHA-256. Для сборки из исходников откройте [инструкцию](docs/architecture.md).
 
 ![Гараж с выбором автомобиля](docs/garage.png)
 
@@ -17,24 +17,25 @@
 
 1. Выберите автомобиль в гараже. В разделе «Осмотр» вращайте камеру и нажимайте на метки дверей, салона, капота и багажника. Откройте капот, смените мотор и удерживайте газ. Игра запомнит цвет и двигатель для каждой машины.
 2. Выберите «За руль», район и условия. Новый заезд заменит предыдущую позицию в этом районе при сохранении. «Продолжить» возвращает машину на сохранённое место. Восстановятся также автомобиль, время суток и влажность дороги.
-3. По умолчанию активен русский язык. Кнопка EN переключает интерфейс без перезапуска.
+3. В гараже откройте «Номера». Выберите оформление, введите номер и нажмите «Установить». Выйдите кнопкой «Назад», чтобы отменить изменения.
+4. По умолчанию активен русский язык. Кнопка EN переключает интерфейс без перезапуска.
 
 | Действие | Windows | Android |
 | --- | --- | --- |
-| Газ и задний ход | W / S или стрелки | Правая педаль газа |
+| Газ и задний ход | W / S или стрелки | Правая педаль газа и отдельная кнопка заднего хода |
 | Поворот | A / D или стрелки | Стрелки слева |
 | Тормоз | Пробел | Левая педаль |
 | Вернуться на дорогу | R | Кнопка со стрелкой |
 | Камера | C | Камера |
 | Пауза и сохранение | Esc | Пауза |
 
-Задний ход с экрана пока недоступен. Вне застроенной области используйте R. Мир ограничен данными двух фрагментов OSM. При касании фасада машина может скользить вдоль стены. Деформация кузова пока не моделируется.
+На первом подключённом геймпаде левый стик управляет рулём, RT и LT задают газ и задний ход, A тормозит, Y меняет камеру, X возвращает на дорогу, Start открывает паузу. Физический контроллер пока не проверен. Вне застроенной области используйте R. Мир ограничен данными двух фрагментов OSM. При касании фасада машина может скользить вдоль стены. Деформация кузова пока не моделируется.
 
 ## Quick start
 
-This offline preview features three fictional vehicles adapted from CC0 models, three interchangeable engines, two small road networks near Khimikov Avenue and Daiichi Keihin, a garage, two weather controls and per-map SQLite saves. Use the top-right language control for English. Extract the complete Windows ZIP and run ApexHorizon.exe. The Android preview uses a debug signature and contains three native ABIs. It has not been tested on hardware.
+[Download a preview](https://github.com/buferu/apex-horizon/releases). This offline preview features three fictional vehicles adapted from CC0 models, three interchangeable engines, two small road networks near Khimikov Avenue and Daiichi Keihin, a garage, two weather controls and per-map SQLite saves. Use the top-right language control for English. Extract the complete Windows ZIP and run ApexHorizon.exe. The Android preview uses a debug signature and contains three native ABIs. It has not been tested on hardware.
 
-Drive with WASD, brake with Space, recover with R, toggle the cockpit with C and pause with Esc. Garage orbit uses drag and mouse wheel. Saves live in Godot's user data folder. The QUIC research server is separate from the driving client.
+Drive with WASD, brake with Space, recover with R, toggle the cockpit with C and pause with Esc. Garage orbit uses drag and mouse wheel. Open Plates to preview regional and custom registrations. The settings tabs control graphics, driving assists and audio. Saves live in Godot's user data folder. The QUIC research server is separate from the driving client.
 
 ## Performance and testing
 

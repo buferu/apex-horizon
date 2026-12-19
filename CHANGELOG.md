@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-19 (preview)
+
+### Added
+
+- Plate workshop with six finishes and formats, four Japanese registration areas, embossed shading and per-car storage.
+- Adjustable FPS, 3D resolution, VSync, desktop screen-space reflections, frame counter, camera field of view, volume and touch feedback.
+- First-connected gamepad control with analog dead zones and brake lamps that respond to deceleration input.
+- Switchable anti-lock braking and stability assistance, a distance counter and a separate reverse control on touch screens.
+- Source archive release builds, path privacy checks and verified GitHub pre-release publication for each preview.
+
+### Fixed
+
+- A cancelled vehicle change now releases its background loading request.
+- Camera and sound settings apply during the drive. The rendering governor now controls the 3D viewport scale.
+
 ## [1.1.0] - 2026-12-19 (local preview)
 
 ### Added

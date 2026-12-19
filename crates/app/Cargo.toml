@@ -8,6 +8,7 @@ license-file.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
+plates.workspace = true
 godot = { version = "0.3.5", default-features = false, features = ["api-4-4"] }
 mimalloc = "0.1"
 settings.workspace = true

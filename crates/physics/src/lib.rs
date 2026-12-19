@@ -102,6 +102,14 @@ pub struct Input {
     pub brake: bool,
     pub wet: bool,
     pub tcs: bool,
+    pub abs: bool,
+    pub esc: bool,
+}
+
+/// Normalize analog controls with a continuous dead zone near the stick centre.
+pub fn analog(axis: f32, deadzone: f32) -> f32 {
+    let zone = deadzone.clamp(0., 0.9);
+    axis.signum() * ((axis.abs() - zone) / (1. - zone)).clamp(0., 1.)
 }
 
 fn magic(slip: f32, b: f32, c: f32, e: f32) -> f32 {
@@ -176,8 +184,17 @@ impl Car {
                 1.85,
                 0.94,
             );
+        // Locked wheels lose lateral grip on wet roads. ABS keeps the tire near peak slip.
+        let locked = braking && !input.abs && v.abs() > 3.;
         let brake = if braking && v.abs() > 0.0001 {
-            v.signum() * weight * mu * 0.96
+            v.signum()
+                * weight
+                * mu
+                * if locked {
+                    if input.wet { 0.71 } else { 0.83 }
+                } else {
+                    0.96
+                }
         } else {
             0.
         };
@@ -195,8 +212,10 @@ impl Car {
         let rear_slip = -((self.lateral - b * self.yaw_rate) / divisor).atan();
         let remaining =
             |vertical: f32, long: f32| ((mu * vertical).powi(2) - long.powi(2)).max(0.).sqrt();
-        let fyf = remaining(front, brake * 0.6) * magic(front_slip, 9.5, 1.34, -0.5);
-        let fyr = remaining(rear, drive - brake * 0.4) * magic(rear_slip, 10., 1.35, -0.5);
+        let control = if locked { 0.18 } else { 1. };
+        let fyf = control * remaining(front, brake * 0.6) * magic(front_slip, 9.5, 1.34, -0.5);
+        let fyr =
+            control * remaining(rear, drive - brake * 0.4) * magic(rear_slip, 10., 1.35, -0.5);
         self.ax = (fx - fyf * self.steer.sin()) / s.mass;
         self.ay = (fyf * self.steer.cos() + fyr) / s.mass;
         self.speed += (self.ax + self.lateral * self.yaw_rate) * STEP;
@@ -205,6 +224,16 @@ impl Car {
         }
         self.speed = self.speed.clamp(-16., 85.);
         self.lateral += (self.ay - v * self.yaw_rate) * STEP;
+        if input.esc && v.abs() > 4. {
+            let limit = mu * 9.81 / v.abs();
+            let requested = (self.steer.tan() * v / s.wheelbase).clamp(-limit, limit);
+            let error = requested - self.yaw_rate;
+            let slip = self.lateral.atan2(v.abs());
+            if error.abs() > 0.12 || slip.abs() > 0.09 {
+                self.yaw_rate += (error * 3.2 + slip * 2.7 * v.signum()).clamp(-1.6, 1.6) * STEP;
+                self.lateral *= 1. - 1.4 * STEP;
+            }
+        }
         self.yaw_rate += (a * fyf * self.steer.cos() - b * fyr) / (s.mass * 1.68) * STEP;
         if self.speed.abs() < 0.05 && (braking || throttle == 0.) {
             self.speed = 0.;
@@ -233,6 +262,7 @@ mod tests {
                 pedal: 1.,
                 wet,
                 tcs: true,
+                abs: true,
                 ..Default::default()
             };
             for _ in 0..1800 {
@@ -256,6 +286,57 @@ mod tests {
             }
             assert!(car.speed < 0.);
         }
+    }
+    #[test]
+    fn stick_is_symmetric_and_ignores_drift() {
+        for value in [0., 0.07, -0.1, 0.12] {
+            assert_eq!(analog(value, 0.12), 0.);
+        }
+        assert!((analog(0.56, 0.12) - 0.5).abs() < 0.001);
+        assert_eq!(analog(-1., 0.12), -1.);
+        assert_eq!(analog(1.05, 0.12), 1.);
+    }
+    #[test]
+    fn assists_respond_to_lockup_and_slide() {
+        let spec = Spec::fastback();
+        let stop = |abs| {
+            let mut car = Car {
+                speed: 27.78,
+                ..Default::default()
+            };
+            for _ in 0..900 {
+                car.tick(
+                    &spec,
+                    Input {
+                        brake: true,
+                        wet: true,
+                        abs,
+                        ..Default::default()
+                    },
+                );
+            }
+            assert_eq!(car.speed, 0.);
+            car.distance
+        };
+        assert!(stop(true) + 5. < stop(false));
+        let slide = |esc| {
+            let mut car = Car {
+                speed: 24.,
+                lateral: 5.,
+                yaw_rate: 0.65,
+                ..Default::default()
+            };
+            car.tick(
+                &spec,
+                Input {
+                    esc,
+                    wet: true,
+                    ..Default::default()
+                },
+            );
+            car.lateral
+        };
+        assert!(slide(true) < slide(false));
     }
     #[test]
     fn wall_stops_forward_motion_but_leaves_tangential_speed() {

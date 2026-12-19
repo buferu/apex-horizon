@@ -17,6 +17,7 @@
             <File Id="Elevation" Source="assets\elevation-attribution.md"/>
             <File Id="Credits" Source="assets\CREDITS_AND_LICENSES.md"/>
             <File Id="Manrope" Source="assets\fonts\Manrope-OFL.txt"/>
+            <File Id="JP" Source="dist\windows\PlateJP-OFL.txt"/>
             <File Id="JB" Source="assets\fonts\JetBrainsMono-OFL.txt"/>
             <RegistryValue Root="HKCU" Key="Software\ApexHorizon\Preview" Name="Installed" Type="integer" Value="1" KeyPath="yes"/>
             <Shortcut Id="Apps" Directory="ProgramMenuFolder" Name="Apex Horizon Preview" Target="[#Game]" WorkingDirectory="INSTALLDIR"/>

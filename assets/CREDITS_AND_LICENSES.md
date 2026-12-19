@@ -3,6 +3,8 @@
 - [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), Manrope Project Authors, [SIL OFL 1.1](fonts/Manrope-OFL.txt). [Font](https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf).
 - [JetBrains Mono](https://github.com/google/fonts/tree/main/ofl/jetbrainsmono), JetBrains Mono Project Authors, [SIL OFL 1.1](fonts/JetBrainsMono-OFL.txt). [Font](https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf).
 
+- [Noto Sans JP](https://github.com/google/fonts/tree/main/ofl/notosansjp), Adobe, [SIL OFL 1.1](fonts/PlateJP-OFL.txt). PlateJP.ttf is a local subset of [the variable font](https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf) at weight 650, used for the Japanese registration stamp.
+
 ## 3D models
 
 - Apex GT is adapted from [muscle68 by mcfletch](https://github.com/mcfletch/blender-vehicles/tree/729850699941bc641c798d1437df8554d34609e1/cars/muscle68), Volna S from [saloon68](https://github.com/mcfletch/blender-vehicles/tree/729850699941bc641c798d1437df8554d34609e1/cars/saloon68) and Riva 4 from [roadster66](https://github.com/mcfletch/blender-vehicles/tree/729850699941bc641c798d1437df8554d34609e1/cars/roadster66) by the same author. The upstream [export policy](https://github.com/mcfletch/blender-vehicles/blob/729850699941bc641c798d1437df8554d34609e1/README.md#licences) dedicates GLB output and included textures to [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The upstream generator is GPL-3.0-or-later and is not distributed here. The original GLBs were generated locally. Adaptations include panel separation, calipers, UV repair, paint maps and node renaming.

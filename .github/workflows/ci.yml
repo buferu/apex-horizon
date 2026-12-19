@@ -1,5 +1,9 @@
 name: CI
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 env:
@@ -11,7 +15,7 @@ jobs:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install 1.88.0 --profile minimal --component clippy,rustfmt
       - run: rustup override set 1.88.0
       - run: cargo fmt --all -- --check
@@ -19,7 +23,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo run --locked -p i18n_check
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - run: python -m pip install numpy
@@ -39,6 +43,8 @@ jobs:
           New-Item -ItemType File target/.gdignore -Force | Out-Null
           $godot='.local/Godot_v4.8-stable_win64_console.exe'
           & $godot --headless --import
-          $log=& $godot --headless --quit-after 600 -- --qa 2>&1
-          $log
-          if (($log -match 'ERROR:|WARNING:|panic') -or !($log -match 'QA OK')) {throw 'Integration test failed'}
+          foreach ($layout in @("desktop","mobile")) {
+            $log=& $godot --headless --quit-after 900 -- --qa "--$layout" 2>&1
+            $log
+            if (($log -match 'ERROR:|WARNING:|panic') -or !($log -match 'QA OK')) {throw 'Integration test failed'}
+          }

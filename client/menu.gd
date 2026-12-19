@@ -18,6 +18,19 @@ var category:=""
 var origin:=""
 var empty_label:Label
 var sheet:=false
+const STYLES=["plate-ru","plate-jp","plate-kei","plate-commercial","plate-steel","plate-gold"]
+const DISTRICTS=["品川","横浜","大阪","群馬"]
+const GROUPS=["graphics","handling","system"]
+var group:=0
+var show_perf:=false
+var style_id:=0
+var serial:=""
+var district:=""
+var serial_input:LineEdit
+var region_input:LineEdit
+var stamp_error:Label
+var apply_button:Button
+var odometer:Label
 var audio:=true
 var region:=false
 var focus:Button
@@ -63,6 +76,15 @@ func show_page(next:String):
 		core.inspection(next=="inspect")
 		game.cockpit=false
 	if page=="garage" and next!="garage":game.pending=""
+	if page=="plates":
+		core.edit_plate(false)
+		game.restore_plate()
+	if next=="plates":
+		var data=core.registration()
+		style_id=int(data[0])
+		serial=data[1]
+		district=data[2]
+		core.edit_plate(true)
 	page=next
 	rebuild()
 
@@ -125,7 +147,11 @@ func button(key:String,x:float,y:float,width:float,height:=52.,primary:=false,ic
 	b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER if icon_only else HORIZONTAL_ALIGNMENT_LEFT
 	b.accessibility_name=core.label(key)
 	if not icon_only: b.text=core.label(key)
-	if key in ["motion","sound","units","assist","rain","night"]:
+	if key in ["fps","resolution","volume","fov"]:
+		var value=core.setting(key)
+		var unit="%" if key in ["volume","resolution"] else ("°" if key=="fov" else "")
+		b.text+="   ·   "+(core.label("unlimited") if value==0 and key=="fps" else str(value)+unit)
+	if key in ["motion","sound","units","assist","rain","night","overlay","reflections","haptics","vsync","abs","esc"]:
 		var status=core.label("on" if core.enabled(key) else "off")
 		b.text+="   ·   "+status
 	place(b,x,y,width,height)
@@ -136,7 +162,7 @@ func button(key:String,x:float,y:float,width:float,height:=52.,primary:=false,ic
 	if key=="rev":
 		b.button_down.connect(game.core.revving.bind(true))
 		b.button_up.connect(game.core.revving.bind(false))
-	elif key in ["steer-left","steer-right","gas","brake"]:
+	elif key in ["steer-left","steer-right","gas","brake","reverse"]:
 		keys[key]=b
 		b.button_down.connect(touch.bind(key,true))
 		b.button_up.connect(touch.bind(key,false))
@@ -153,7 +179,7 @@ func press_fx(b,amount):
 func touch(key,down):
 	if down: touches[key]=true
 	else: touches.erase(key)
-	core.control(int(touches.has("steer-left"))-int(touches.has("steer-right")),int(touches.has("gas")),touches.has("brake"))
+	core.control(int(touches.has("steer-left"))-int(touches.has("steer-right")),int(touches.has("gas"))-int(touches.has("reverse")),touches.has("brake"))
 
 func _input(event):
 	if not mobile or page!="hud" or not event is InputEventScreenTouch:return
@@ -177,10 +203,29 @@ func back():
 			if core.enabled("hood"):action("close-hood")
 			elif game.cockpit:action("camera")
 			else:show_page("garage")
+		"plates":show_page("garage")
 		"home":return
 		_:game.home()
 
 func action(key):
+	if key in GROUPS:
+		group=GROUPS.find(key)
+		rebuild()
+		return
+	if key in STYLES:
+		var old=style_id
+		style_id=STYLES.find(key)
+		if style_id==0 and old!=0:
+			serial="A777AA"
+			district="116"
+		elif style_id in [1,2,3] and old not in [1,2,3]:
+			serial="1968"
+			district=DISTRICTS[0]
+		elif style_id>=4 and old<4:
+			serial="APEX"
+			district=""
+		rebuild()
+		return
 	if key in core.catalog():
 		game.request_vehicle(key)
 		return
@@ -191,16 +236,17 @@ func action(key):
 		return
 	if key.begins_with("panel-"):
 		var i=int(key.trim_prefix("panel-"))
-		if mobile and OS.has_feature("android"):Input.vibrate_handheld(18)
+		if mobile and OS.has_feature("android") and core.enabled("haptics"):Input.vibrate_handheld(18)
 		if i==6:action("camera")
 		else:
 			core.panel(i)
 			if i==4:rebuild()
 		return
 	match key:
-		"language","motion","sound","units","assist","rain","night":
+		"language","motion","sound","units","assist","rain","night","fps","resolution","volume","fov","abs","esc","vsync","haptics","reflections","overlay":
 			if not core.toggle(key):game.fault=true
 			audio=core.enabled("sound")
+			game.apply_preferences()
 			game.stage.weather(core.enabled("night"),core.enabled("rain"))
 			rebuild()
 		"drive":
@@ -209,7 +255,14 @@ func action(key):
 		"resume":
 			if page=="pause":game.set_pause(false)
 			else:game.load_world(region,true)
-		"garage","settings","inspect":show_page(key)
+		"garage","settings","inspect","plates":show_page(key)
+		"region-code":
+			district=DISTRICTS[(DISTRICTS.find(district)+1)%4]
+			rebuild()
+		"equip":
+			if not apply_button.disabled:
+				if not core.register_plate(style_id,serial,district):game.fault=true
+				show_page("garage")
 		"engine":
 			show_page("inspect")
 			action("panel-4")
@@ -254,6 +307,7 @@ func rebuild():
 		child.queue_free()
 	focus=null
 	reduced=core.enabled("motion")
+	show_perf=core.enabled("overlay")
 	hotspots.clear()
 	model_buttons.clear()
 	game.core.revving(false)
@@ -286,17 +340,19 @@ func rebuild():
 	if page=="inspect":
 		scrim.visible=core.enabled("hood")
 		build_inspect()
-	elif page!="pause" and not (page=="garage" and mobile):
+	elif page!="pause" and not (page in ["garage","plates","settings"] and mobile):
 		var logo=TextureRect.new()
 		logo.texture=preload("res://assets/svg/apex.svg")
 		logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		place(logo,pad,16 if mobile else 38,44 if mobile else 56,44 if mobile else 56)
 		caption("brand",pad+(52 if mobile else 68),16 if mobile else 38,240,44 if mobile else 56,16 if mobile else 21,heavy)
 		button("language",w-pad-88,14 if mobile else 40,88,48)
-	if page=="garage" and mobile:
+	if page in ["garage","plates","settings"] and mobile:
 		button("language",w-pad-88,14,88,48)
 	if page=="home":build_home()
 	elif page=="garage":build_catalog()
+	elif page=="plates":build_plates()
+	elif page=="settings":build_settings()
 	elif page=="inspect":pass
 	elif mobile:mobile_menu()
 	else:desktop_menu()
@@ -353,6 +409,7 @@ func build_catalog():
 	if mobile:
 		button("back",pad,14,52,48,false,true)
 		button("specs",pad+60,14,52,48,false,true,sheet)
+		button("plates",pad+120,14,52,48,false,true)
 		if sheet:
 			var bg=Panel.new()
 			bg.add_theme_stylebox_override("panel",box(Color("07080aed")))
@@ -404,10 +461,104 @@ func build_catalog():
 	caption("series-"+core.vehicle(),pad,base+47,width,26,14,mono,SILVER)
 	text(stats_line(),pad,base+81,width,26,14,mono)
 	for i in 4:
-		button(["paint","lights","engine","inspect"][i],pad+i%2*(half+8.),base+121+floori(i/2.)*58,half,50)
+		button(["paint","plates","engine","inspect"][i],pad+i%2*(half+8.),base+121+floori(i/2.)*58,half,50)
 	button("back",pad,h-68,half,48)
 	button("drive",pad+half+8.,h-68,half,48,true)
-	caption("orbit",w-pad-520,h-62,520,30,14,font,SILVER,2)
+	button("lights",w-pad-56,h-78,56,50,false,true)
+	caption("orbit",w-pad-626,h-66,546,30,14,font,SILVER,2)
+
+func plate_input(value,x,y,width,key,limit):
+	var field=LineEdit.new()
+	field.text=value
+	field.max_length=limit
+	field.accessibility_name=core.label(key)
+	field.add_theme_font_override("font",mono)
+	field.add_theme_font_size_override("font_size",19)
+	field.add_theme_stylebox_override("normal",box(Color("15181d")))
+	field.add_theme_stylebox_override("focus",box(Color("15181d"),8,SILVER))
+	place(field,x,y,width,50)
+	field.mouse_filter=MOUSE_FILTER_STOP
+	field.text_changed.connect(refresh_plate)
+	field.text_submitted.connect(func(_value):action("equip"))
+	return field
+
+func refresh_plate(_new=""):
+	serial=serial_input.text
+	if style_id==0:district=region_input.text
+	var ok=game.render_plate(style_id,serial,district)
+	stamp_error.visible=not ok
+	apply_button.disabled=not ok
+
+func build_plates():
+	var width=w-2*pad if mobile else clampf(w*.245,310.,380.)
+	var top=h-134 if mobile else h*.21
+	if mobile:
+		button("back",pad,14,52,48,false,true)
+		var title=caption("plate-editor",pad+66,14,260,48,20,heavy)
+		title.add_theme_stylebox_override("normal",box(Color("07080adb")))
+	else:
+		caption("plate-editor",pad,top-62,width,52,28,heavy)
+	var cols=6 if mobile else 2
+	var cell=(width+8.)/cols-8.
+	for i in STYLES.size():
+		var b=button(STYLES[i],pad+(cell+8)*(i%cols),top+floori(i/float(cols))*58,cell,50,false,false,i==style_id)
+		if mobile:b.add_theme_font_size_override("font_size",13 if cell>=118 else 11)
+		if i==style_id:b.add_theme_stylebox_override("normal",box(Color("1e222a"),8,SILVER))
+	var y=top+(60 if mobile else 222)
+	var fields=width*.66 if mobile else width
+	var code_w=fields if style_id>=4 else fields*.56
+	if not mobile:
+		caption("series-code",pad,y-30,code_w,26,14,font,SILVER)
+		if style_id<4:caption("region-code",pad+code_w+8,y-30,width-code_w-8,26,14,font,SILVER)
+	serial_input=plate_input(serial,pad,y,code_w,"series-code",6 if style_id==0 else (4 if style_id<4 else 7))
+	if style_id==0:
+		region_input=plate_input(district,pad+code_w+8,y,fields-code_w-8,"region-code",3)
+		region_input.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_NUMBER
+	elif style_id<4:
+		serial_input.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_NUMBER
+		var b=button("region-code",pad+code_w+8,y,fields-code_w-8,50)
+		b.text=core.label("jp"+str(DISTRICTS.find(district)))
+		b.add_theme_font_size_override("font_size",14)
+	var hint="example-ru" if style_id==0 else ("example-jp" if style_id<4 else "example-custom")
+	if not mobile:caption(hint,pad,y+56,width,31,15,mono,DIM)
+	stamp_error=caption("invalid-plate",pad,h-177 if mobile else y+94,width,33,16,heavy,Color("f59e0b"))
+	if mobile:
+		apply_button=button("equip",pad+fields+8,y,width-fields-8,50,true)
+	else:
+		button("back",pad,y+146,width*.44,50)
+		apply_button=button("equip",pad+width*.44+8,y+146,width*.56-8,50,true)
+	refresh_plate()
+
+func build_settings():
+	var area=w-pad*2 if mobile else clampf(w*.28,384.,450.)
+	var tabs=(area+8.)/3.-8.
+	var top=18. if mobile else h*.21
+	var row_width=(area-8.)*.5 if mobile else area
+	if mobile:
+		button("back",pad,14,52,48,false,true)
+		caption("settings",pad+68,14,220,48,21,heavy)
+		top=h-197.
+	else:caption("settings",pad,top-64,area,54,34,heavy)
+	for i in 3:
+		var tab=button(GROUPS[i],pad+(tabs+8)*i,top,tabs,50,false,false,i==group)
+		tab.add_theme_font_size_override("font_size",14)
+		for state in ["normal","hover","focus","pressed"]:
+			var style=tab.get_theme_stylebox(state).duplicate()
+			style.content_margin_left=8
+			style.content_margin_right=8
+			tab.add_theme_stylebox_override(state,style)
+		if i==group:tab.get_theme_stylebox("normal").border_color=SILVER
+	var items=[["fps","resolution","vsync","overlay"],["assist","abs","esc","fov"],["sound","volume","motion","units"]][group].duplicate()
+	if not mobile and group==0:items.append("reflections")
+	if mobile and group==2:items[0]="haptics"
+	for i in items.size():
+		var x=pad+(row_width+8)*(i%2) if mobile else pad
+		var y=top+62+(floori(i/2.) if mobile else i)*59
+		var b=button(items[i],x,y,row_width,50)
+		if i==0:focus=b
+	if not mobile:
+		button("back",pad,h-88,160,50)
+		text(core.build_id(),pad+166,h-88,area-166,50,13,mono,DIM,2)
 
 func build_inspect():
 	if core.enabled("hood"):
@@ -483,7 +634,6 @@ func desktop_menu():
 		"world":
 			items=["kama","tokyo","night","rain","drive"]
 			if core.has_save(region):items.append("resume")
-		"settings":items=["motion","units","sound","assist"]
 		"pause":items=["resume","reset","camera"]
 	for key in items:
 		button(key,pad,y,300,50,(key=="resume" or (key=="drive" and (page!="world" or not core.has_save(region)))),false,key==("tokyo" if region else "kama"))
@@ -497,7 +647,6 @@ func mobile_menu():
 		"world":
 			rows=[["kama","tokyo","night","rain"],["back","drive"]]
 			if core.has_save(region):rows[1].append("resume")
-		"settings":rows=[["motion","units"],["back","sound","assist"]]
 		"pause":rows=[["back","reset","camera","resume"]]
 	for i in rows.size():
 		var length=rows[i].size()
@@ -537,13 +686,16 @@ func build_hud():
 	marker.position=map_box.size*.5
 	map_box.add_child(marker)
 	street=text("",margin,my+mh+2,350,26,13 if mobile else 17,heavy)
-	caption("map-credit",margin,my+mh+30,430,22,10 if mobile else 12,font,SILVER)
+	odometer=text("",x-50,y+diameter+(1 if mobile else -3),diameter+100,23,12 if mobile else 14,mono,SILVER,1)
+	var credit=caption("map-credit",margin,my+mh+30,218 if mobile else 300,22,10 if mobile else 12,font,SILVER)
+	credit.add_theme_stylebox_override("normal",box(Color("07080adb"),5))
 	button("pause",w*.5-26,14 if mobile else 34,52,50,false,true)
 	if mobile:
 		button("steer-left",margin,h-98,84,78,false,true)
 		button("steer-right",margin+94,h-98,84,78,false,true)
 		button("gas",w-margin-88,h-125,88,105,true,true)
 		button("brake",w-margin-184,h-96,86,76,false,true)
+		button("reverse",w-margin-180,h-160,78,56,false,true)
 		button("reset",w*.5+36,14,52,50,false,true)
 		button("camera",w*.5-88,14,52,50,false,true)
 	else:caption("controls",w*.5-395,h-63,790,30,14,font,SILVER,1)
@@ -558,6 +710,8 @@ func telemetry(f):
 	roads.scale=Vector2.ONE*(.46 if mobile else .64)/(1.+f[10]*.004)
 	roads.position=map_box.size*.5-Vector2(f[0],f[2]).rotated(roads.rotation)*roads.scale
 	if Time.get_ticks_msec()>=elapsed:
+		var imperial=core.enabled("units")
+		odometer.text=("%.2f " % (f[26]/(1609.344 if imperial else 1000.)))+core.label("miles" if imperial else "km")
 		var road_name=core.road_name()
 		street.text=road_name if road_name!="" else region_title
 		elapsed=Time.get_ticks_msec()+300

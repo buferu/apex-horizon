@@ -46,6 +46,34 @@ func run(game):
 	ui.action("paint")
 	var paint=game.color_index
 	await shot(game,prefix+"garage")
+	ui.action("plates")
+	ui.action("plate-ru")
+	if ui.apply_button.get_global_rect().intersects(ui.region_input.get_global_rect()):
+		game.get_tree().quit(18)
+		return
+	ui.serial_input.text="A777AA"
+	ui.region_input.text="716"
+	ui.refresh_plate()
+	await game.get_tree().create_timer(.5).timeout
+	await shot(game,prefix+"plate-ru")
+	ui.serial_input.text="B000OP"
+	ui.refresh_plate()
+	if not ui.apply_button.disabled:
+		game.get_tree().quit(13)
+		return
+	ui.action("plate-jp")
+	ui.action("region-code")
+	await shot(game,prefix+"plate-jp")
+	ui.action("equip")
+	if game.core.registration()[2]!="横浜":
+		game.get_tree().quit(14)
+		return
+	ui.action("plates")
+	ui.action("plate-gold")
+	ui.back()
+	if game.core.registration()[0]!="1":
+		game.get_tree().quit(15)
+		return
 	ui.action("inspect")
 	ui.action("panel-1")
 	await game.get_tree().process_frame
@@ -84,11 +112,22 @@ func run(game):
 	ui.back()
 	ui.back()
 	await pick(game,"saloon68")
-	if game.color_index!=paint or game.core.engine_id()!="v8":
+	if game.color_index!=paint or game.core.engine_id()!="v8" or game.core.registration()[2]!="横浜":
 		game.get_tree().quit(9)
 		return
 	ui.back()
 	ui.action("settings")
+	ui.action("handling")
+	var assist=game.core.enabled("abs")
+	ui.action("abs")
+	if game.core.enabled("abs")==assist:
+		game.get_tree().quit(16)
+		return
+	ui.action("abs")
+	await shot(game,prefix+"handling")
+	ui.action("system")
+	await shot(game,prefix+"system")
+	ui.action("graphics")
 	ui.action("language")
 	await shot(game,prefix+"settings")
 	ui.back()
@@ -98,6 +137,14 @@ func run(game):
 		if japan: ui.action("night")
 		await shot(game,prefix+"world")
 		ui.action("drive")
+		if ui.mobile:
+			ui.touch("reverse",true)
+			await game.get_tree().create_timer(.38).timeout
+			if ui.gear.text!=game.core.label("gear-r"):
+				game.get_tree().quit(17)
+				return
+			ui.touch("reverse",false)
+			game.core.recover()
 		game.core.control(0.,1.,false)
 		await game.get_tree().create_timer(.75).timeout
 		await shot(game,prefix+("tokyo" if japan else "kama"))

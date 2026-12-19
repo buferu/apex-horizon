@@ -30,6 +30,10 @@ pub struct Settings {
     pub nickname: String,
     pub vehicle: String,
     pub paints: std::collections::BTreeMap<String, u8>,
+    pub registrations: std::collections::BTreeMap<String, plates::Plate>,
+    pub telemetry: bool,
+    pub reflections: bool,
+    pub fov: u8,
     pub engines: std::collections::BTreeMap<String, String>,
 }
 
@@ -53,6 +57,10 @@ impl Default for Settings {
             nickname: String::new(),
             vehicle: "muscle68".into(),
             paints: Default::default(),
+            registrations: Default::default(),
+            telemetry: false,
+            reflections: true,
+            fov: 61,
             engines: Default::default(),
         }
     }
@@ -63,6 +71,8 @@ impl Settings {
         if !matches!(self.fps, 0 | 30 | 60 | 90 | 120 | 144)
             || !(0.5..=1.5).contains(&self.render_scale)
             || !(0.0..=1.0).contains(&self.master_volume)
+            || !(50..=90).contains(&self.fov)
+            || self.registrations.values().any(|p| !p.valid())
             || self.paints.values().any(|&v| v >= 5)
             || self.nickname.chars().count() > 32
             || self.nickname.chars().any(char::is_control)
@@ -111,6 +121,10 @@ fn atomic_edit_and_bad_input() {
     prefs.language = Locale::En;
     prefs.nickname = "Кама".into();
     prefs.vehicle = "saloon68".into();
+    prefs.registrations.insert(
+        prefs.vehicle.clone(),
+        plates::Plate::parse(1, "1234", "大阪").unwrap(),
+    );
     prefs.paints.insert(prefs.vehicle.clone(), 2);
     prefs.engines.insert(prefs.vehicle.clone(), "sport".into());
     prefs.save(&path).unwrap();
@@ -119,6 +133,7 @@ fn atomic_edit_and_bad_input() {
     let saved = Settings::load(&path).unwrap();
     assert_eq!(saved.language, Locale::En);
     assert_eq!(saved.render_scale, 1.);
+    assert_eq!(saved.registrations[&saved.vehicle].region, "大阪");
     assert_eq!(saved.paints[&saved.vehicle], 2);
     assert_eq!(saved.engines[&saved.vehicle], "sport");
     std::fs::write(&path, "language = \"ru-RU\"").unwrap();

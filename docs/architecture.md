@@ -23,6 +23,16 @@ The workspace targets Rust 2024. The tested host used Rust 1.88.0 MSVC, Godot 4.
 - `./tools/package.ps1 -Platform Android` builds native code using cargo-ndk and packages directly through Godot's stock export template. Set ANDROID_NDK_HOME, install the three rustup targets, and configure the Godot editor with the JDK, SDK and Android debug keystore. Tested with NDK r27c. The separate signing step reads the standard Android development keystore from the current user's .android directory. The script accepts -Sdk for Build Tools 36.1.0 (zipalign, aapt2 and apksigner). Never publish this debug build.
 - The package scripts derive names from the workspace version. The versionCode formula reserves three digits each for minor and patch.
 
+## Publishing a preview
+
+Prepare the matching English and Russian notes in docs/releases and bump the workspace version, export metadata and changelog. Merge only after CI passes. With JDK 21 in JAVA_HOME, the local tool layout described above, and the repository owner's GitHub CLI login, run from PowerShell 7.
+
+```powershell
+pwsh -File tools/preview.ps1 -Revision main -Publish
+```
+
+Omit `-Publish` for local verification. The command uses a new Git archive, a shared Rust release target and a separate staging folder under .local/publish. It builds platforms serially, removes local path prefixes at compile time, compares the extracted MSI with the ZIP, checks APK alignment, signing and ABIs, and executes the packaged game. The publishing step verifies the tag target, creates a draft and checks all four asset digests against GitHub before making the preview public. Existing files are never replaced. To resume an interrupted draft, rerun tools/publish-preview.ps1 with the same Version, Commit, Folder, Notes and Publish switch. Historical 1.0 and 1.1 packages were rebuilt from their respective source snapshots. A preview is not a stable tag.
+
 ## Data
 
 `python tools/world_builder/build.py` reproduces the extracts with NumPy. First run requires network access. The .local cache keeps original XML and compressed elevation data, including OSM metadata, out of the repository. New downloads reflect current upstream edits. Exported JSON contains no account data. Road segments are indexed into 256 m cells. Mesh generation currently loads the whole small region on entry. The in-memory grid and nearest-segment lookup serve street names and recovery.

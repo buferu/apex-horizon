@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "tools/i18n_check", "tools/load_bot", "server/apex-server"]
 
 [workspace.package]
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 license-file = "LICENSE-CODE"
 
@@ -16,6 +16,7 @@ serde = { version = "1", features = ["derive"] }
 toml = "0.8"
 tempfile = "3"
 rkyv = "0.8"
+plates = { path = "crates/plates" }
 settings = { path = "crates/settings" }
 power_governor = { path = "crates/power_governor" }
 persistence = { path = "crates/persistence" }

@@ -1,0 +1,9 @@
+[package]
+name = "plates"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+
+[dependencies]
+serde.workspace=true
+fontdue = { version="0.9", default-features=false, features=["std"] }

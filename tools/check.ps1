@@ -14,6 +14,8 @@ New-Item bin -ItemType Directory -Force | Out-Null
 New-Item target/.gdignore -ItemType File -Force | Out-Null
 Copy-Item target/debug/apex_horizon.dll bin/ -Force
 & $Godot --headless --import
-$output=& $Godot --headless --quit-after 600 -- --qa 2>&1
-$output
-if (($output -match 'ERROR:|WARNING:|panic') -or !($output -match 'QA OK')){throw 'Godot QA failed'}
+foreach($layout in 'desktop','mobile'){
+    $output=& $Godot --headless --quit-after 900 -- --qa "--$layout" 2>&1
+    $output
+    if (($output -match 'ERROR:|WARNING:|panic') -or !($output -match 'QA OK')){throw "Godot QA failed for $layout"}
+}

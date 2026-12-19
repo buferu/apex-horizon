@@ -5,6 +5,7 @@ edition.workspace = true
 license-file.workspace = true
 
 [dependencies]
+plates.workspace = true
 serde.workspace = true
 toml.workspace = true
 tempfile.workspace = true

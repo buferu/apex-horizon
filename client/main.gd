@@ -8,6 +8,12 @@ var camera := Camera3D.new()
 var car: Node3D
 var mounted := ""
 var pending := ""
+var loading:={}
+var plate_materials:=[]
+var plate_texture:ImageTexture
+var screen_scale:=1.
+var performance:Label
+var last_sample:=0
 var bay: Node3D
 var motor: Node3D
 var eye: Vector3
@@ -25,6 +31,8 @@ var japan := false
 var cockpit := false
 var color_index := 0
 var lamps := []
+var tails := []
+var brake_state:=-1
 var dragging := false
 var sound := AudioStreamPlayer.new()
 var colors := [Color("c82c12"),Color("c7d0d5"),Color("163d55"),Color("e69627"),Color("16211d")]
@@ -51,18 +59,33 @@ func _ready():
 	camera.fov = 34.
 	var dir = OS.get_user_data_dir()
 	if qa:
-		dir += "/qa"
+		dir += "/qa/"+core.build_id().get_slice("+",0)
 		DirAccess.make_dir_recursive_absolute(dir)
 	fault = not core.setup(dir)
+	Input.joy_connection_changed.connect(sync_pad)
+	sync_pad()
 	core.toggle("rain")
 	mount(core.vehicle())
+	apply_preferences()
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(ui)
+	performance=Label.new()
+	layer.add_child(performance)
+	performance.add_theme_font_override("font",Menu.MONO)
+	performance.add_theme_font_size_override("font_size",16)
+	performance.add_theme_color_override("font_color",Menu.SILVER)
+	performance.add_theme_stylebox_override("normal",ui.box(Color("07080acd")))
+	performance.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	performance.hide()
 	ui.initialize(self, core, OS.has_feature("mobile") or "--mobile" in OS.get_cmdline_user_args())
 	get_viewport().size_changed.connect(ui.rebuild)
 	get_tree().auto_accept_quit = false
 	if qa: run_qa()
+
+func sync_pad(_device=-1,_connected=false):
+	var ids=Input.get_connected_joypads()
+	core.gamepad(-1 if ids.is_empty() else ids[0])
 
 func request_vehicle(id:String):
 	if id not in core.catalog():return
@@ -70,15 +93,31 @@ func request_vehicle(id:String):
 		pending=""
 		return
 	var path="res://assets/vehicles/"+id+".glb"
-	if ResourceLoader.load_threaded_request(path)==OK:
+	if loading.has(id) or ResourceLoader.load_threaded_request(path)==OK:
+		loading[id]=path
 		pending=id
 
 func _process(_dt):
+	if performance:
+		performance.visible=ui.show_perf
+		if ui.show_perf and Time.get_ticks_msec()>=last_sample:
+			last_sample=Time.get_ticks_msec()+400
+			var fps=maxi(1,Engine.get_frames_per_second())
+			performance.text="%d FPS  ·  %.1f ms  ·  %d%%" % [fps,1000./fps,roundi(screen_scale*100.)]
+			performance.position=Vector2((get_viewport().get_visible_rect().size.x-performance.size.x)*.5,4.)
+	# Consume cancelled requests once the loader finishes to release their resource references.
+	for id in loading.keys():
+		if id!=pending:
+			var state=ResourceLoader.load_threaded_get_status(loading[id])
+			if state==ResourceLoader.THREAD_LOAD_IN_PROGRESS:continue
+			if state==ResourceLoader.THREAD_LOAD_LOADED:ResourceLoader.load_threaded_get(loading[id])
+			loading.erase(id)
 	if pending.is_empty():return
 	var path="res://assets/vehicles/"+pending+".glb"
 	var status=ResourceLoader.load_threaded_get_status(path)
 	if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return
 	var id=pending
+	loading.erase(id)
 	pending=""
 	if status!=ResourceLoader.THREAD_LOAD_LOADED:
 		push_error("Model unavailable ",id)
@@ -95,7 +134,8 @@ func mount(id:String,scene=null):
 	mounted=id
 	car=scene.instantiate()
 	add_child(car)
-	for list in [wheels,steer,panels,calipers,lamps]:list.clear()
+	for list in [wheels,steer,panels,calipers,lamps,tails]:list.clear()
+	brake_state=-1
 	chassis = car.get_node("vehicle")
 	steering=chassis.get_node("steering_wheel")
 	eye=steering.position+Vector3(0,.27,.31)
@@ -134,6 +174,7 @@ func mount(id:String,scene=null):
 				m.emission_enabled=true
 				m.emission=Color("f02e12")
 				m.emission_energy_multiplier=3.0
+				tails.append(m)
 	var nose=1.8 if id=="roadster66" else 2.46
 	for side in [-1,1]:
 		var tail := OmniLight3D.new()
@@ -142,6 +183,7 @@ func mount(id:String,scene=null):
 		tail.light_energy=1.1
 		tail.light_color=Color("ff2b13")
 		chassis.add_child(tail)
+		tails.append(tail)
 		var light := SpotLight3D.new()
 		light.position = Vector3(.52*side,.68,-nose)
 		light.rotation_degrees.x = -4
@@ -157,8 +199,44 @@ func mount(id:String,scene=null):
 	key.light_energy=12
 	key.omni_range=8.
 	chassis.add_child(key)
+	plate_materials.clear()
+	for side in ["plate_front","plate_rear"]:
+		var panel=chassis.get_node(side)
+		# Clear the original chrome frame and the saloon's deeper rear bumper.
+		if side=="plate_front":panel.position.z+=.072 if id=="roadster66" else -.008
+		else:panel.position.z+=.06 if id=="saloon68" else .008
+		var material=ShaderMaterial.new()
+		material.shader=preload("res://client/plate.gdshader")
+		material.set_shader_parameter("center",panel.get_aabb().get_center())
+		material.set_shader_parameter("sign_x",-1. if side=="plate_front" else 1.)
+		panel.material_override=material
+		panel.extra_cull_margin=.14
+		plate_materials.append(material)
+	restore_plate()
 	set_lights(ui.lamps)
 	paint()
+
+func restore_plate():
+	var data=core.registration()
+	render_plate(int(data[0]),data[1],data[2])
+
+func render_plate(style:int,serial:String,region:String)->bool:
+	var data=core.stamp(style,serial,region)
+	if data.is_empty():return false
+	var img=Image.create_from_data(768,384,false,Image.FORMAT_RGBA8,data)
+	img.generate_mipmaps()
+	plate_texture=ImageTexture.create_from_image(img)
+	for mat in plate_materials:
+		mat.set_shader_parameter("stamp",plate_texture)
+		mat.set_shader_parameter("aspect",2.0 if style in [1,2,3] else 4.73)
+		mat.set_shader_parameter("metallic_finish",style>=4)
+	return true
+
+func apply_preferences():
+	if DisplayServer.get_name()!="headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if core.enabled("vsync") else DisplayServer.VSYNC_DISABLED)
+	if RenderingServer.get_current_rendering_method()=="forward_plus":
+		stage.env.ssr_enabled=core.enabled("reflections")
 
 func select_engine():
 	for id in core.engine_list():
@@ -268,6 +346,10 @@ func _input(event):
 	if event.is_action_pressed("ui_cancel"):
 		ui.back()
 		get_viewport().set_input_as_handled()
+	if event is InputEventJoypadButton and event.pressed and driving:
+		if event.button_index==JOY_BUTTON_START:set_pause(not paused)
+		elif not paused and event.button_index==JOY_BUTTON_Y:cockpit=not cockpit
+		elif not paused and event.button_index==JOY_BUTTON_X:core.recover()
 	if event is InputEventKey and event.pressed and not event.echo and driving and not paused:
 		if event.physical_keycode==KEY_R: core.recover()
 		if event.physical_keycode==KEY_C: cockpit = not cockpit
@@ -275,7 +357,7 @@ func _input(event):
 	if event is InputEventKey and event.pressed and not event.echo and ui.page=="inspect" and event.physical_keycode==KEY_C:ui.action("camera")
 
 func _unhandled_input(event):
-	if driving or cockpit or core.enabled("hood"): return
+	if driving or cockpit or core.enabled("hood") or ui.page=="plates": return
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT: dragging=true
@@ -289,6 +371,15 @@ func _unhandled_input(event):
 # Presentation bridge. The native node owns simulation, camera and hinge dynamics.
 func present(f:PackedFloat32Array):
 	var at = Vector3(f[0],f[1],f[2])
+	var requested=clampf(f[23],.5,1.5)
+	if absf(requested-screen_scale)>.01:
+		screen_scale=requested
+		get_viewport().scaling_3d_scale=screen_scale
+	if brake_state!=int(f[28]):
+		brake_state=int(f[28])
+		for lamp in tails:
+			if lamp is OmniLight3D:lamp.light_energy=2.2 if brake_state else .35
+			else:lamp.emission_energy_multiplier=4.5 if brake_state else 1.3
 	car.position = at
 	var floor_mat = stage.road if driving else stage.asphalt
 	floor_mat.set_shader_parameter("vehicle",Vector3(f[0],f[2],f[3]))
@@ -311,6 +402,7 @@ func present(f:PackedFloat32Array):
 	steer[1].rotation.y=f[9]
 	var basis_y = Basis(Vector3.UP,f[4])
 	if driving:
+		camera.fov=f[25] if not cockpit else minf(90.,f[25]+14.)
 		camera.h_offset=0.
 		if cockpit:
 			camera.global_transform=car.global_transform*Transform3D(Basis.IDENTITY,eye)
@@ -337,12 +429,20 @@ func present(f:PackedFloat32Array):
 			var height=lerpf(1.94 if inspect else 1.58,2.48 if ui.mobile else 2.34,m)
 			camera.position=Vector3(0,height,lerpf(-dist,-1.18,m)).rotated(Vector3.UP,angle)+Vector3(0,0,bay.position.z*m)
 			camera.look_at(aim)
+		if f[27]>.001:
+			var t=f[27]
+			var anchor=chassis.get_node("plate_front")
+			var point=anchor.to_global(anchor.get_aabb().get_center())
+			var offset=Vector3(.09,.19,-1.28 if ui.mobile else -1.05)
+			camera.h_offset=lerpf(camera.h_offset,0. if ui.mobile else -.155,t)
+			var view=Transform3D(Basis.IDENTITY,point+offset).looking_at(point+Vector3(0,-.045 if ui.mobile else 0.,0))
+			camera.transform=camera.transform.interpolate_with(view,t)
 		if inspect:ui.project_panels()
 	var audible = ui.audio and not paused and (driving or f[11]>1000)
 	if audible and not sound.playing: sound.play()
 	if not audible and sound.playing: sound.stop()
 	sound.pitch_scale=clampf(f[11]/2400.,.3,3.)
-	sound.volume_db=-20.+f[11]*.0015
+	sound.volume_db=-20.+f[11]*.0015+linear_to_db(maxf(.001,f[24]/.75))
 
 func run_qa():
 	await get_tree().process_frame

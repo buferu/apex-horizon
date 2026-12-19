@@ -1,6 +1,6 @@
 use godot::{
     classes::{Engine, Input},
-    global::Key,
+    global::{JoyAxis, JoyButton, Key},
     prelude::*,
 };
 use persistence::{Saves, Snapshot};
@@ -22,6 +22,8 @@ struct DriveCore {
     car: Car,
     spec: Spec,
     controls: physics::Input,
+    controller: i32,
+    braking: bool,
     map: Option<world::Map>,
     japan: bool,
     driving: bool,
@@ -35,6 +37,8 @@ struct DriveCore {
     opened: [bool; 6],
     inspect: bool,
     macro_view: Motion,
+    plate_view: Motion,
+    editing: bool,
     rev: bool,
     rpm: Motion,
     prefs: Settings,
@@ -54,6 +58,8 @@ impl INode for DriveCore {
             car: Car::default(),
             spec: Spec::fastback(),
             controls: physics::Input::default(),
+            controller: -1,
+            braking: false,
             map: None,
             japan: false,
             driving: false,
@@ -67,6 +73,8 @@ impl INode for DriveCore {
             opened: [false; 6],
             inspect: false,
             macro_view: Motion::default(),
+            plate_view: Motion::default(),
+            editing: false,
             rev: false,
             rpm: Motion::default(),
             prefs: Settings::default(),
@@ -104,7 +112,18 @@ impl INode for DriveCore {
             pressed(Key::S) || pressed(Key::DOWN),
         );
         input.brake |= pressed(Key::SPACE);
+        if self.controller >= 0 {
+            let pad = |axis| keyboard.get_joy_axis(self.controller, axis);
+            input.steer -= physics::analog(pad(JoyAxis::LEFT_X), 0.12);
+            input.pedal += physics::analog(pad(JoyAxis::TRIGGER_RIGHT), 0.04)
+                - physics::analog(pad(JoyAxis::TRIGGER_LEFT), 0.04);
+            input.brake |= keyboard.is_joy_button_pressed(self.controller, JoyButton::A);
+        }
+        input.pedal = input.pedal.clamp(-1., 1.);
+        self.braking = input.brake || self.car.speed * input.pedal < -0.05;
         input.tcs = self.prefs.tcs;
+        input.abs = self.prefs.abs;
+        input.esc = self.prefs.esc;
         let distance = self.car.distance;
         let (x, z) = (self.car.x, self.car.z);
         self.car.tick(&self.spec, input);
@@ -151,7 +170,12 @@ impl INode for DriveCore {
             (0., 0.)
         };
         let reduced = self.prefs.reduced_motion;
-        if !self.driving && !reduced && !self.inspect && !self.opened.contains(&true) {
+        if !self.driving
+            && !reduced
+            && !self.editing
+            && !self.inspect
+            && !self.opened.contains(&true)
+        {
             self.garage += dt * 0.058;
         }
         let target = if self.driving { c.yaw } else { self.garage };
@@ -194,6 +218,10 @@ impl INode for DriveCore {
             (c.gear + 1) as f32
         };
         let speed = c.speed.abs() * if self.prefs.mph { 2.236936 } else { 3.6 };
+        let plate = u8::from(self.editing) as f32;
+        if reduced || self.driving {
+            self.plate_view.jump(plate);
+        }
         let frame = PackedFloat32Array::from(
             &[
                 x,
@@ -219,6 +247,12 @@ impl INode for DriveCore {
                 hinge[4],
                 hinge[5],
                 self.spec.engine.redline,
+                budget.scale * self.prefs.render_scale,
+                self.prefs.master_volume,
+                self.prefs.fov as f32,
+                c.distance as f32,
+                self.plate_view.advance(plate, CINEMATIC, dt),
+                u8::from(self.driving && self.braking) as f32,
             ][..],
         );
         let base = self.base_mut();
@@ -335,6 +369,59 @@ impl DriveCore {
         *open
     }
     #[func]
+    fn edit_plate(&mut self, active: bool) {
+        self.editing = active && !self.driving;
+    }
+    #[func]
+    fn registration(&self) -> PackedStringArray {
+        let p = self
+            .prefs
+            .registrations
+            .get(&self.prefs.vehicle)
+            .cloned()
+            .unwrap_or_default();
+        [p.style.to_string(), p.code, p.region]
+            .iter()
+            .map(GString::from)
+            .collect()
+    }
+    #[func]
+    fn stamp(&self, style: i32, code: GString, region: GString) -> PackedByteArray {
+        let Some(p) = u8::try_from(style)
+            .ok()
+            .and_then(|s| plates::Plate::parse(s, &code.to_string(), &region.to_string()))
+        else {
+            return PackedByteArray::new();
+        };
+        PackedByteArray::from(p.raster().as_slice())
+    }
+    #[func]
+    fn register_plate(&mut self, style: i32, code: GString, region: GString) -> bool {
+        let Some(plate) = u8::try_from(style)
+            .ok()
+            .and_then(|s| plates::Plate::parse(s, &code.to_string(), &region.to_string()))
+        else {
+            return false;
+        };
+        let mut next = self.prefs.clone();
+        next.registrations.insert(next.vehicle.clone(), plate);
+        if self.driving || self.file.as_os_str().is_empty() || next.save(&self.file).is_err() {
+            return false;
+        }
+        self.prefs = next;
+        true
+    }
+    #[func]
+    fn setting(&self, key: GString) -> i32 {
+        match key.to_string().as_str() {
+            "fps" => self.prefs.fps.into(),
+            "volume" => (self.prefs.master_volume * 100.).round() as i32,
+            "resolution" => (self.prefs.render_scale * 100.).round() as i32,
+            "fov" => self.prefs.fov.into(),
+            _ => 0,
+        }
+    }
+    #[func]
     fn label(&self, key: GString) -> GString {
         self.text
             .text(&key.to_string())
@@ -358,6 +445,12 @@ impl DriveCore {
             "units" => self.prefs.mph,
             "sound" => self.prefs.master_volume > 0.,
             "assist" => self.prefs.tcs,
+            "abs" => self.prefs.abs,
+            "esc" => self.prefs.esc,
+            "overlay" => self.prefs.telemetry,
+            "vsync" => self.prefs.vsync,
+            "reflections" => self.prefs.reflections,
+            "haptics" => self.prefs.haptics,
             "rain" => self.controls.wet,
             "night" => self.night,
             "hood" => self.opened[4],
@@ -379,6 +472,44 @@ impl DriveCore {
             "units" => next.mph = !next.mph,
             "sound" => next.master_volume = if next.master_volume > 0. { 0. } else { 0.75 },
             "assist" => next.tcs = !next.tcs,
+            "abs" => next.abs = !next.abs,
+            "esc" => next.esc = !next.esc,
+            "overlay" => next.telemetry = !next.telemetry,
+            "haptics" => next.haptics = !next.haptics,
+            "vsync" => next.vsync = !next.vsync,
+            "reflections" => next.reflections = !next.reflections,
+            "fps" => {
+                next.fps = match next.fps {
+                    30 => 60,
+                    60 => 90,
+                    90 => 120,
+                    120 => 144,
+                    _ => 30,
+                }
+            }
+            "volume" => {
+                next.master_volume = if next.master_volume >= 1. {
+                    0.
+                } else {
+                    (next.master_volume + 0.25).min(1.)
+                }
+            }
+            "resolution" => {
+                next.render_scale = match (next.render_scale * 100.).round() as u16 {
+                    70 => 85,
+                    85 => 100,
+                    _ => 70,
+                } as f32
+                    / 100.
+            }
+            "fov" => {
+                next.fov = match next.fov {
+                    55 => 61,
+                    61 => 70,
+                    70 => 80,
+                    _ => 55,
+                }
+            }
             "rain" => {
                 self.controls.wet = !self.controls.wet;
                 return true;
@@ -404,6 +535,10 @@ impl DriveCore {
     #[func]
     fn revving(&mut self, value: bool) {
         self.rev = value;
+    }
+    #[func]
+    fn gamepad(&mut self, device: i32) {
+        self.controller = device;
     }
     #[func]
     fn control(&mut self, steer: f32, pedal: f32, brake: bool) {
