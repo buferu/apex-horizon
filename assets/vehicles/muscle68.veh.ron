@@ -1,0 +1,5 @@
+(
+    mass:1620., front:0.54, length:4.94, width:1.96,
+    wheelbase:2.74, track:1.52, radius:0.33,
+    final_drive:3.42, ratios:[2.78,1.93,1.36,1.,0.82],
+)

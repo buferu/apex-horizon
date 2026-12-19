@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="212" viewBox="0 0 1200 212" role="img" aria-labelledby="title">
+  <title id="title">Apex Horizon · Windows and Android</title>
+  <rect width="1200" height="212" fill="#07080a"/>
+  <g transform="translate(40 43)">
+    <path fill="#f4f5f7" d="M4 98 62 26h20L25 98H4Zm36 0 49-62 35 62H99L86 74 66 98Z"/>
+    <path fill="#e6392e" d="m79 98 7-9 5 9Z"/>
+  </g>
+  <text x="192" y="115" fill="#f4f5f7" font-family="Manrope,Arial,sans-serif" font-weight="800" font-size="66" letter-spacing="-2">APEX HORIZON</text>
+  <text x="196" y="147" font-family="monospace" font-size="15" letter-spacing="3" fill="#9ca3af">WINDOWS  /  ANDROID</text>
+  <g transform="skewX(-19)" fill="none">
+    <path d="M930 -8v62c0 65-121 71-121 167M963 -8v62c0 83-121 91-121 167M996 -8v62c0 101-121 111-121 167M1029 -8v62c0 119-121 131-121 167M1062 -8v62c0 137-121 151-121 167M1095 -8v62c0 155-121 171-121 167" stroke="#525961" stroke-width="2"/>
+    <path d="M996 -8v62c0 101-121 111-121 167" stroke="#e6392e" stroke-width="9"/>
+    <path d="M1128 -8v62c0 173-121 191-121 167" stroke="#f4f5f7" stroke-width="3" stroke-dasharray="17 16"/>
+  </g>
+</svg>

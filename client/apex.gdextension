@@ -1,0 +1,10 @@
+[configuration]
+entry_symbol = "gdext_rust_init"
+compatibility_minimum = "4.4"
+reloadable = true
+
+[libraries]
+windows.x86_64 = "res://bin/apex_horizon.dll"
+android.arm64 = "res://bin/arm64-v8a/libapex_horizon.so"
+android.arm32 = "res://bin/armeabi-v7a/libapex_horizon.so"
+android.x86_64 = "res://bin/x86_64/libapex_horizon.so"

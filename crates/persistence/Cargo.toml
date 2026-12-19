@@ -1,0 +1,11 @@
+[package]
+name = "persistence"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.35", features = ["bundled"] }
+rkyv.workspace = true
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,20 @@
+[[vehicle]]
+id = "muscle68"
+model = "muscle68.glb"
+spec = "muscle68.veh.ron"
+engine = "v8"
+paint = 0
+
+[[vehicle]]
+id = "saloon68"
+model = "saloon68.glb"
+spec = "saloon68.veh.ron"
+engine = "six"
+paint = 2
+
+[[vehicle]]
+id = "roadster66"
+model = "roadster66.glb"
+spec = "roadster66.veh.ron"
+engine = "sport"
+paint = 4

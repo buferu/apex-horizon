@@ -1,0 +1,44 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -D warnings
+jobs:
+  verify:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.88.0 --profile minimal --component clippy,rustfmt
+      - run: rustup override set 1.88.0
+      - run: cargo fmt --all -- --check
+      - run: cargo check --workspace --locked
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo run --locked -p i18n_check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install numpy
+      - run: python tools/mesh_qa/check.py
+      - name: Run both maps and garage with Godot 4.8
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$true
+          New-Item -ItemType Directory .local,bin -Force | Out-Null
+          Invoke-WebRequest 'https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip' -OutFile .local/godot.zip
+          if ((Get-FileHash .local/godot.zip).Hash -ne 'a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001') {throw 'Godot checksum mismatch'}
+          Expand-Archive .local/godot.zip .local
+          cargo build --locked -p apex-horizon
+          Copy-Item target/debug/apex_horizon.dll bin/
+          New-Item -ItemType File target/.gdignore -Force | Out-Null
+          $godot='.local/Godot_v4.8-stable_win64_console.exe'
+          & $godot --headless --import
+          $log=& $godot --headless --quit-after 600 -- --qa 2>&1
+          $log
+          if (($log -match 'ERROR:|WARNING:|panic') -or !($log -match 'QA OK')) {throw 'Integration test failed'}

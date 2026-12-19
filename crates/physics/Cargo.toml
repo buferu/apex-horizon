@@ -1,0 +1,12 @@
+[package]
+name = "physics"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+
+[dependencies]
+serde.workspace=true
+ron="0.10"
+
+[build-dependencies]
+toml.workspace=true
